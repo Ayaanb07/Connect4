@@ -14,7 +14,6 @@
         }
 
         public int[] compMove(Board board) {
-            int depth = 0;
             long hash = tt.hashBoard(board, 2);
             if(board.isFull())
             {
@@ -47,7 +46,12 @@
                 testBoard.updatePiece(moveOrder[i], 2);
                 testHash ^= tt.zobrist[1][row * 7 + moveOrder[i]];
                 testHash ^= tt.sideToMoveKey;
-                int score = bestMovePlayer(testBoard, 1, 8, alpha, beta, testHash);
+
+                //look here for game ai depth
+                // 11 works well
+                // 12 is still pretty slow very very slow at the beginning
+                //second move took 50 seconds
+                int score = bestMovePlayer(testBoard, 1, 11, alpha, beta, testHash);
 
                 if (bestCol == -1 || score > bestScore) {
                     bestScore = score;
