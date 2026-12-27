@@ -60,105 +60,201 @@
             return new int[]{bestRow, bestCol};
         }
 
-        public int bestMovePlayer(Board board, int depth, int maxDepth, int alpha, int beta, long hash)
-        {
-            if(board.isFull())
-            {
+        public int bestMovePlayer(Board board, int depth, int maxDepth, int alpha, int beta, long hash) {
+
+            if (board.isFull()) {
                 return 0;
             }
 
+            int remainingDepth = maxDepth - depth + 1;
+
+            // Save original window
+            int originalAlpha = alpha;
+            int originalBeta = beta;
+
+            // TT lookup
             TTEntry entry = tt.lookup(hash);
-            if (entry != null && entry.depth >= maxDepth - depth) {
-                return entry.score;
+
+            if (entry != null && entry.depth >= remainingDepth) {
+
+                if (entry.flag == TTEntry.EXACT) {
+                    return entry.score;
+                }
+
+                if (entry.flag == TTEntry.LOWERBOUND) {
+                    alpha = Math.max(alpha, entry.score);
+                }
+
+                if (entry.flag == TTEntry.UPPERBOUND) {
+                    beta = Math.min(beta, entry.score);
+                }
+
+                if (alpha >= beta) {
+                    return entry.score;
+                }
             }
-            int bestCol =0;
+
+            int bestCol = 0;
             int bestScore = Integer.MAX_VALUE;
 
-            int [] moveOrder = {3,2,4,1,5,0,6};
-            for (int i = 0; i < 7; i++)
-            {
+            int[] moveOrder = {3, 2, 4, 1, 5, 0, 6};
+
+            for (int i = 0; i < 7; i++) {
+
                 Board testBoard = new Board(board);
                 long testHash = hash;
+
                 int row = testBoard.testDrop(moveOrder[i]);
 
-                if (row == -1)
+                if (row == -1) {
                     continue;
+                }
 
                 testBoard.updatePiece(moveOrder[i], 1);
+
                 testHash ^= tt.zobrist[0][row * 7 + moveOrder[i]];
                 testHash ^= tt.sideToMoveKey;
-                if (testBoard.win(1, row, moveOrder[i]))
-                    return Integer.MIN_VALUE;
 
+                if (testBoard.win(1, row, moveOrder[i])) {
+                    return Integer.MIN_VALUE;
+                }
 
                 int score;
 
-                if (depth == maxDepth)
+                if (depth == maxDepth) {
                     score = evaluateBoard(testBoard);
-                else
-                    score = bestMoveComp(testBoard, depth + 1, maxDepth, alpha, beta, testHash);
+                } else {
+                    score = bestMoveComp(
+                            testBoard, depth + 1, maxDepth,
+                            alpha, beta, testHash
+                    );
+                }
 
-                if (score < bestScore)
-                {
+                if (score < bestScore) {
                     bestScore = score;
                     bestCol = moveOrder[i];
                 }
 
                 beta = Math.min(beta, score);
 
-                if (alpha >= beta)
+                if (alpha >= beta) {
                     break;
+                }
             }
-            TTEntry e1 = new TTEntry(hash, bestScore, maxDepth - depth + 1, bestCol);
-            tt.store(e1);
+
+            // Determine what kind of result we calculated
+            int flag;
+
+            if (bestScore <= originalAlpha) {
+                flag = TTEntry.UPPERBOUND;
+            } else if (bestScore >= originalBeta) {
+                flag = TTEntry.LOWERBOUND;
+            } else {
+                flag = TTEntry.EXACT;
+            }
+
+            tt.store(new TTEntry(
+                    hash, bestScore, remainingDepth, bestCol, flag
+            ));
+
             return bestScore;
         }
 
-        public int bestMoveComp(Board board, int depth, int maxDepth, int alpha, int beta, long hash)
-        {
-            if(board.isFull()) {
+        public int bestMoveComp(Board board, int depth, int maxDepth,
+                                int alpha, int beta, long hash) {
+
+            if (board.isFull()) {
                 return 0;
             }
+
+            int remainingDepth = maxDepth - depth + 1;
+
+            int originalAlpha = alpha;
+            int originalBeta = beta;
+
             TTEntry entry = tt.lookup(hash);
-            if (entry != null && entry.depth >= maxDepth - depth) {
-                return entry.score;
+
+            if (entry != null && entry.depth >= remainingDepth) {
+
+                if (entry.flag == TTEntry.EXACT) {
+                    return entry.score;
+                }
+
+                if (entry.flag == TTEntry.LOWERBOUND) {
+                    alpha = Math.max(alpha, entry.score);
+                }
+
+                if (entry.flag == TTEntry.UPPERBOUND) {
+                    beta = Math.min(beta, entry.score);
+                }
+
+                if (alpha >= beta) {
+                    return entry.score;
+                }
             }
-            int bestCol =0;
+
+            int bestCol = 0;
             int bestScore = Integer.MIN_VALUE;
-            int [] moveOrder = {3,2,4,1,5,0,6};
-            for (int i = 0; i < 7; i++)
-            {
+
+            int[] moveOrder = {3, 2, 4, 1, 5, 0, 6};
+
+            for (int i = 0; i < 7; i++) {
+
                 Board testBoard = new Board(board);
                 long testHash = hash;
+
                 int row = testBoard.testDrop(moveOrder[i]);
 
-                if (row == -1)
+                if (row == -1) {
                     continue;
+                }
 
                 testBoard.updatePiece(moveOrder[i], 2);
+
                 testHash ^= tt.zobrist[1][row * 7 + moveOrder[i]];
                 testHash ^= tt.sideToMoveKey;
 
-                if (testBoard.win(2, row, moveOrder[i]))
+                if (testBoard.win(2, row, moveOrder[i])) {
                     return Integer.MAX_VALUE;
+                }
 
                 int score;
 
-                if (depth == maxDepth)
+                if (depth == maxDepth) {
                     score = evaluateBoard(testBoard);
-                else
-                    score = bestMovePlayer(testBoard, depth + 1, maxDepth, alpha, beta, testHash);
+                } else {
+                    score = bestMovePlayer(
+                            testBoard, depth + 1, maxDepth,
+                            alpha, beta, testHash
+                    );
+                }
 
                 if (score > bestScore) {
                     bestScore = score;
                     bestCol = moveOrder[i];
                 }
+
                 alpha = Math.max(alpha, score);
 
-                if (alpha >= beta)
+                if (alpha >= beta) {
                     break;
+                }
             }
-            tt.store(new TTEntry(hash, bestScore, maxDepth - depth + 1, bestCol));
+
+            int flag;
+
+            if (bestScore <= originalAlpha) {
+                flag = TTEntry.UPPERBOUND;
+            } else if (bestScore >= originalBeta) {
+                flag = TTEntry.LOWERBOUND;
+            } else {
+                flag = TTEntry.EXACT;
+            }
+
+            tt.store(new TTEntry(
+                    hash, bestScore, remainingDepth, bestCol, flag
+            ));
+
             return bestScore;
         }
 
