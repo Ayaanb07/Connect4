@@ -23,7 +23,6 @@ public class TranspositionTable {
 
     public void store (TTEntry ttentry)
     {
-
         int index = (int) Math.floorMod(ttentry.hash, table.length);
         table[index] = ttentry;
     }
